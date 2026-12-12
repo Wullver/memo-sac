@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mémo sac de sortie</title>
+<meta name="theme-color" content="#2F6B47">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mémo sac">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Baloo+2:wght@700;800&display=swap">
+<style>
+  /* Layout : une colonne façon liste de départ ; progression collante, réglages repliables,
+     rubriques à préparer, « Juste avant de partir », puis « Dans le sac » et « Reste à la maison ».
+     Feuille du bas pour éditer, créer un type et clôturer une sortie ; toast Annuler. */
+  :root {
+    --bg: #EFF3EE; --card: #FFFFFF; --ink: #1C2A22; --muted: #57685D; --line: #D3DDD3;
+    --accent: #2F6B47; --accent-ink: #FFFFFF; --accent-soft: #DCEBDF;
+    --warm: #B9561E; --warm-soft: #F6E3D5; --danger: #A13A2A;
+    --home: #5B5F7A; --home-soft: #E7E8F0; --sky: #2C6488; --sky-soft: #DCEAF3;
+    --font-display: "Baloo 2", "Trebuchet MS", system-ui, sans-serif;
+    --font-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --radius: 14px;
+    box-sizing: border-box;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #101612; --card: #18211B; --ink: #E4ECE5; --muted: #9BAB9F; --line: #2B372F;
+      --accent: #7CC596; --accent-ink: #0E1B13; --accent-soft: #1C3124;
+      --warm: #EE9257; --warm-soft: #3A2517; --danger: #EB8470;
+      --home: #B4B8D6; --home-soft: #23252F; --sky: #8FC3E6; --sky-soft: #1A2A35; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #101612; --card: #18211B; --ink: #E4ECE5; --muted: #9BAB9F; --line: #2B372F;
+    --accent: #7CC596; --accent-ink: #0E1B13; --accent-soft: #1C3124;
+    --warm: #EE9257; --warm-soft: #3A2517; --danger: #EB8470;
+    --home: #B4B8D6; --home-soft: #23252F; --sky: #8FC3E6; --sky-soft: #1A2A35; color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: inherit; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+  .page {
+    max-width: 640px; margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    display: grid; gap: 16px;
+  }
+  h1, h2, h3 { font-family: var(--font-display); margin: 0; line-height: 1.15; text-wrap: balance; }
+  p { margin: 0; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  :focus-visible { outline: 3px solid var(--warm); outline-offset: 2px; border-radius: 6px; }
+
+  .hero { display: grid; gap: 4px; }
+  .eyebrow { font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--warm); }
+  h1 { font-size: clamp(2rem, 8vw, 2.6rem); font-weight: 800; }
+
+  .progress {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center;
+    background: var(--bg); padding-block: 10px;
+  }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+  .bar { grid-column: 1 / -1; height: 10px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; }
+  .count { font-variant-numeric: tabular-nums; }
+  .count b { font: 800 1.35rem/1 var(--font-display); }
+  .count.done b { color: var(--accent); }
+
+  .btn {
+    font: 700 .95rem var(--font-body); min-height: 44px; padding: 0 14px; border-radius: 12px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.danger { color: var(--danger); border-color: var(--danger); }
+  .btn:disabled, .mini:disabled, .idea:disabled, .chip:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  /* Réglages */
+  .setup { display: grid; gap: 14px; padding: 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+  .setup-label { font: 800 1rem var(--font-display); margin-bottom: 6px; }
+  .season { display: flex; gap: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+  .season button { flex: 1; min-width: 0; min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: 700 .92rem var(--font-body); cursor: pointer; }
+  .season button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 40px; padding: 0 12px; border-radius: 999px; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 700 .9rem var(--font-body); }
+  .chip[aria-pressed="true"] { background: var(--warm); border-color: var(--warm); color: #fff; }
+  .chip.w[aria-pressed="true"] { background: var(--sky); border-color: var(--sky); color: var(--card); }
+  .chip.s[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .chip.new { border-style: dashed; color: var(--muted); }
+  .stepper { display: inline-flex; align-items: center; gap: 10px; }
+  .stepper button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: 700 1.3rem var(--font-body); cursor: pointer; }
+  .stepper output { min-width: 9ch; text-align: center; font-weight: 700; }
+  .summary { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+  .summary p { min-width: 0; font-weight: 700; }
+  .summary .btn { flex: none; min-height: 38px; }
+
+  .sugg { border-radius: var(--radius); background: var(--warm-soft); border: 1px solid var(--warm); }
+  .sugg summary { list-style: none; cursor: pointer; padding: 10px 14px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+  .sugg summary::-webkit-details-marker { display: none; }
+  .sugg-body { display: grid; gap: 8px; padding: 0 14px 14px; }
+  .sub { font-weight: 700; font-size: .92rem; margin-top: 4px; }
+
+  .advice { display: grid; gap: 10px; padding: 14px; border-radius: var(--radius); background: var(--home-soft); border: 1px solid var(--home); }
+
+  /* Liste */
+  .groups { display: grid; gap: 14px; }
+  .group { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .group.mine { border-style: dashed; }
+  .group.depart { border-color: var(--sky); }
+  .group.depart .group-head { background: var(--sky-soft); padding-bottom: 10px; }
+  .group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 14px 4px; }
+  .group h3 { font-size: 1.1rem; font-weight: 800; }
+  .n { font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .items li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .items li + li { border-top: 1px solid var(--line); }
+  .items li.off { opacity: .55; }
+  .items label { display: flex; gap: 12px; align-items: flex-start; padding: 11px 6px 11px 14px; cursor: pointer; min-width: 0; }
+  .row-txt { padding: 11px 6px 11px 14px; min-width: 0; }
+  .txt { min-width: 0; overflow-wrap: anywhere; }
+  .txt small { display: block; color: var(--muted); font-size: .85rem; }
+  .qty { font-weight: 800; color: var(--warm); margin-left: 4px; white-space: nowrap; }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: .74rem; font-weight: 700; vertical-align: 1px; white-space: nowrap; }
+  .tag.s { background: var(--accent-soft); color: var(--accent); }
+  .tag.t { background: var(--warm-soft); color: var(--warm); }
+  .tag.w, .tag.p { background: var(--sky-soft); color: var(--sky); }
+  input:checked ~ .txt { color: var(--muted); }
+  input:checked ~ .txt .lbl { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .box { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--accent); display: grid; place-items: center; background: var(--card); flex: none; }
+  .box::after { content: ""; width: 7px; height: 12px; border: solid var(--card); border-width: 0 3px 3px 0; transform: rotate(45deg) translate(-1px, -1px); opacity: 0; }
+  input:checked + .box { background: var(--accent); }
+  input:checked + .box::after { opacity: 1; }
+  input:focus-visible + .box { outline: 3px solid var(--warm); outline-offset: 2px; }
+  .depart .box { border-color: var(--sky); }
+  .depart input:checked + .box { background: var(--sky); }
+  .mini { margin-right: 10px; min-height: 36px; padding: 0 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 700 .8rem var(--font-body); }
+  .mini.back { border-color: var(--home); color: var(--home); }
+  .acts { display: flex; margin-right: 6px; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 10px; border: 0; cursor: pointer; background: transparent; color: var(--ink); font: 700 1.1rem/1 var(--font-body); }
+  .icon-btn.rm { color: var(--danger); font-size: 1.4rem; }
+
+  .fold summary { list-style: none; cursor: pointer; padding-bottom: 12px; align-items: center; }
+  .fold summary::-webkit-details-marker { display: none; }
+  .fold summary .n::after { content: "▾"; display: inline-block; margin-left: 8px; transition: transform .15s ease; }
+  .fold:not([open]) summary .n::after { transform: rotate(-90deg); }
+  .fold .items { background: var(--card); border-top: 1px solid var(--line); }
+  .fold-hint { padding: 0 14px 8px; }
+  .bag { border-color: var(--accent); background: var(--accent-soft); }
+  .home { border-color: var(--home); background: var(--home-soft); }
+  .home .lbl { color: var(--muted); }
+  .app-body { display: grid; gap: 12px; padding: 0 14px 14px; }
+  .ready { display: grid; gap: 6px; padding: 16px; border-radius: var(--radius); background: var(--card); border: 2px solid var(--accent); }
+  .ready h2 { font-size: 1.3rem; font-weight: 800; color: var(--accent); }
+  .empty, .loading { display: grid; gap: 12px; padding: 18px; border-radius: var(--radius); background: var(--card); border: 1px dashed var(--line); }
+  .loading { color: var(--muted); }
+
+  .edit { display: grid; gap: 14px; padding: 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+  .edit h2 { font-size: 1.15rem; font-weight: 800; }
+  .field { display: grid; gap: 6px; }
+  .field > span { font-weight: 700; font-size: .92rem; }
+  input[type=text], select { min-width: 0; width: 100%; min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 1rem var(--font-body); }
+  .ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+  .idea { min-height: 38px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--accent); cursor: pointer; background: var(--card); color: var(--ink); font: 700 .88rem var(--font-body); text-align: left; }
+  .sugg .idea { border-color: var(--warm); }
+  .picker { display: grid; gap: 8px; }
+  .picker .grp { font-size: .8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .picker .chip { min-height: 36px; font-size: .85rem; }
+  .fine { font-size: .84rem; color: var(--muted); max-width: 60ch; }
+  .alert { font-size: .9rem; color: var(--danger); font-weight: 700; }
+
+  /* Feuille du bas */
+  .sheet-back { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet {
+    width: 100%; max-width: 640px; max-height: 88vh; overflow: auto; background: var(--card); color: var(--ink);
+    border-radius: 20px 20px 0 0; padding: 18px max(16px, env(safe-area-inset-left, 0px)) calc(18px + env(safe-area-inset-bottom, 0px));
+    display: grid; gap: 14px;
+  }
+  .sheet h2 { font-size: 1.3rem; font-weight: 800; }
+  .added { display: grid; gap: 4px; }
+  .added li { font-size: .92rem; }
+  .added li::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 40;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(600px, calc(100% - 32px));
+    display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    padding: 10px 10px 10px 16px; border-radius: 14px; background: var(--ink); color: var(--bg); box-shadow: 0 6px 20px rgba(0,0,0,.25);
+  }
+  .toast p { min-width: 0; font-size: .92rem; }
+  .toast button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--bg); color: var(--ink); font: 700 .9rem var(--font-body); cursor: pointer; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bar span { transition: width .25s ease; }
+    .box { transition: background-color .15s ease; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <p class="eyebrow">Mémo</p>
+    <h1>Sac de sortie</h1>
+  </header>
+
+  <div class="progress" id="progress" hidden>
+    <div class="bar" aria-hidden="true"><span id="bar-fill"></span></div>
+    <p class="count" id="count"><b>0</b> / 0 dans le sac</p>
+    <button class="btn" type="button" id="new-outing">Fin de sortie</button>
+  </div>
+
+  <div id="setup-zone"></div>
+  <div id="advice" class="groups"></div>
+  <div id="list" class="groups"><p class="loading">Ta liste se charge…</p></div>
+
+  <section class="edit" id="edit" hidden>
+    <h2>Modifier la liste</h2>
+    <p class="fine">Touche ✏️ pour renommer un objet, changer sa rubrique ou choisir quand l'emporter. La croix le retire de la liste.</p>
+    <form id="add-form" autocomplete="off" class="field">
+      <span>Ajouter un objet (il va dans « Mes ajouts »)</span>
+      <div class="row" style="flex-wrap:nowrap">
+        <input type="text" id="add-label" maxlength="80" placeholder="Ex. : appareil photo">
+        <button class="btn primary" type="submit">Ajouter</button>
+      </div>
+      <div class="picker" id="add-picker"></div>
+    </form>
+    <div>
+      <p class="fine" style="margin-bottom:8px">Idées à ajouter d'un geste :</p>
+      <div class="ideas" id="ideas"></div>
+    </div>
+    <div id="custom-types"></div>
+  </section>
+
+  <div class="row">
+    <button class="btn" type="button" id="toggle-edit" hidden>Modifier la liste</button>
+  </div>
+
+  <p class="alert" id="alert" hidden></p>
+  <details class="group fold app">
+    <summary class="group-head"><h3>⚙️ Appli</h3><span class="n">partage, sauvegarde</span></summary>
+    <div class="app-body">
+      <p class="fine" id="storage-note"></p>
+      <div class="row">
+        <button class="btn" type="button" id="app-share">📤 Partager l'appli</button>
+        <button class="btn" type="button" id="app-export">💾 Sauvegarder ma liste</button>
+        <label class="btn" for="app-import">📂 Restaurer une sauvegarde</label>
+        <input class="vh" type="file" id="app-import" accept="application/json,.json">
+      </div>
+      <p class="fine"><b>Installer sur l'écran d'accueil :</b> iPhone : bouton Partager de Safari → « Sur l'écran d'accueil ». Android : menu ⋮ de Chrome → « Installer l'application ».</p>
+    </div>
+  </details>
+</div>
+
+<div class="sheet-back" id="sheet-back" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div>
+</div>
+<div class="toast" id="toast" hidden role="status"><p id="toast-msg"></p><button type="button" id="toast-undo">Annuler</button></div>
+
+<script>
+(function () {
+  "use strict";
+  var GROUPS = [
+    { id: "change", name: "Change" },
+    { id: "vetements", name: "Vêtements" },
+    { id: "confort", name: "Confort" },
+    { id: "manger", name: "Manger et boire" },
+    { id: "pratique", name: "Pratique" },
+    { id: "divers", name: "Divers" },
+    { id: "perso", name: "Mes ajouts", mine: true },
+    { id: "depart", name: "⏱️ Juste avant de partir", depart: true }
+  ];
+  var GBY = {};
+  GROUPS.forEach(function (g) { GBY[g.id] = g; });
+  var SEASONS = [
+    { id: "hiver", label: "❄️ Hiver", tag: "❄️ hiver" },
+    { id: "mi", label: "🍂 Mi-saison", tag: "" },
+    { id: "ete", label: "☀️ Été", tag: "☀️ été" }
+  ];
+  var WEATHER = [
+    { id: "pluie", label: "🌧️ Pluie", tag: "🌧️ pluie" },
+    { id: "froid", label: "🥶 Grand froid", tag: "🥶 froid" },
+    { id: "canicule", label: "🥵 Canicule", tag: "🥵 canicule" }
+  ];
+  var WHO = [
+    { id: "petit", label: "👶 Bébé vient aussi", tag: "👶 bébé" },
+    { id: "parents", label: "🧑 Affaires des parents", tag: "🧑 parents" }
+  ];
+  var TRIPS = [
+    { id: "parc", emoji: "🌳", label: "Journée au parc", short: "parc", ideas: [
+      { label: "Bulles de savon" }, { label: "Craies de trottoir" }, { label: "Couverture de pique-nique" },
+      { label: "Glacière souple pour le pique-nique" }, { label: "Petite serviette pour le toboggan mouillé" } ] },
+    { id: "attractions", emoji: "🎢", label: "Parc d'attractions", short: "attractions", ideas: [
+      { label: "Carte bancaire pour les casiers" }, { label: "Batterie externe et câble" }, { label: "Appli du parc téléchargée" },
+      { label: "Maillot pour les jeux d'eau" }, { label: "Petit sac banane pour les billets" } ] },
+    { id: "plage", emoji: "🏖️", label: "Plage", short: "plage", ideas: [
+      { label: "Bouée ou brassards" }, { label: "Chaussons d'eau", note: "galets, rochers, sable brûlant" }, { label: "Natte ou grande serviette de plage" },
+      { label: "Talc pour enlever le sable" }, { label: "Pochette étanche pour le téléphone" }, { label: "Glacière" } ] },
+    { id: "montagne", emoji: "⛰️", label: "Montagne", short: "montagne", ideas: [
+      { label: "Luge", note: "s'il y a de la neige" }, { label: "Combinaison de neige" }, { label: "Bottes de neige" },
+      { label: "Gourde isotherme" }, { label: "Jumelles" } ] },
+    { id: "piscine", emoji: "🏊", label: "Piscine", short: "piscine", ideas: [
+      { label: "Lunettes de piscine enfant" }, { label: "Poncho ou peignoir de bain" }, { label: "Gel douche et peigne" },
+      { label: "Pièce ou jeton pour le casier" }, { label: "Jouets de bain" } ] },
+    { id: "spectacle", emoji: "🎆", label: "Spectacle ou festival", short: "spectacle", ideas: [
+      { label: "Coussin ou petit siège pliant" }, { label: "Plaid pour s'asseoir dans l'herbe" },
+      { label: "Gilet chaud pour la fin de soirée" }, { label: "Pyjama pour rentrer endormi" } ] },
+    { id: "resto", emoji: "🍽️", label: "Restaurant", short: "resto", ideas: [
+      { label: "Rehausseur nomade" }, { label: "Crayons et carnet de coloriage" }, { label: "Sets de table jetables" } ] },
+    { id: "famille", emoji: "🏡", label: "Chez la famille ou des amis", short: "visite", ideas: [
+      { label: "Petit cadeau pour les hôtes" }, { label: "Lit parapluie pour la sieste" }, { label: "Pyjama si on rentre tard" } ] },
+    { id: "weekend", emoji: "🧳", label: "Week-end (1-2 nuits)", short: "week-end", nights: 2, ideas: [
+      { label: "Chaise haute nomade" }, { label: "Babyphone" }, { label: "Barrière de lit" },
+      { label: "Jeux pour la voiture" }, { label: "Dessins animés téléchargés pour le trajet" } ] },
+    { id: "vacances", emoji: "✈️", label: "Vacances 1 semaine", short: "vacances", nights: 7, ideas: [
+      { label: "Lessive en petit format" }, { label: "Rideau occultant à ventouses" }, { label: "Babyphone" },
+      { label: "Chaise haute nomade" }, { label: "Cache-prises" }, { label: "Sac pour le linge sale" } ] }
+  ];
+  var IDEAS = [
+    { label: "Petite serviette" }, { label: "Sacs pour les déchets" }, { label: "Appareil photo" }
+  ];
+
+  var S = {
+    list: undefined, customTrips: [], checked: {}, skipped: {},
+    season: autoSeason(), trips: [], weather: [], nights: 0, who: { petit: false, parents: false },
+    streak: {}, setupOpen: null, bagOpen: true, homeOpen: false, suggOpen: false,
+    mode: "loading", editing: false, readOnly: false
+  };
+  var store = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var listEl = $("list"), setupEl = $("setup-zone"), adviceEl = $("advice"), progressEl = $("progress"), editEl = $("edit");
+  var toggleEditBtn = $("toggle-edit"), alertEl = $("alert"), noteEl = $("storage-note");
+
+  function autoSeason() {
+    var m = new Date().getMonth() + 1;
+    return (m >= 11 || m <= 3) ? "hiver" : (m >= 6 && m <= 8) ? "ete" : "mi";
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function showAlert(msg) { alertEl.textContent = msg; alertEl.hidden = !msg; }
+  function plural(n, w) { return n + " " + w + (n > 1 ? "s" : ""); }
+  function uid(p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36); }
+
+  /* ---------- Étiquettes ---------- */
+  function trips() { return TRIPS.concat(S.customTrips || []); }
+  function tripById(id) { var all = trips(); for (var k = 0; k < all.length; k++) if (all[k].id === id) return all[k]; return null; }
+  function tagInfo(t) {
+    var k;
+    for (k = 0; k < SEASONS.length; k++) if (SEASONS[k].id === t && SEASONS[k].tag) return { kind: "s", text: SEASONS[k].tag };
+    for (k = 0; k < WEATHER.length; k++) if (WEATHER[k].id === t) return { kind: "w", text: WEATHER[k].tag };
+    var tr = tripById(t);
+    if (tr) return { kind: "t", text: tr.emoji + " " + (tr.short || tr.label) };
+    return null;
+  }
+  function tagOn(t) { return t === S.season || S.trips.indexOf(t) !== -1 || S.weather.indexOf(t) !== -1; }
+
+  function items() { return Array.isArray(S.list) ? S.list : []; }
+  function isActive(i) {
+    if (i.who && !S.who[i.who]) return false;
+    return !i.when || !i.when.length || i.when.some(tagOn);
+  }
+  function activeItems() { return items().filter(isActive); }
+  function toPack() { return activeItems().filter(function (i) { return !S.skipped[i.id]; }); }
+  function qty(i) {
+    if (!i.count) return 0;
+    var base = i.count.per === "night" ? S.nights : S.nights + 1;
+    return base * (i.count.n || 1) + (i.count.plus || 0);
+  }
+
+  function normalize(list) {
+    if (!Array.isArray(list)) return list;
+    return list.map(function (i) {
+      var o = clone(i);
+      var when = Array.isArray(o.when) ? o.when.slice() : [];
+      if (o.season) when.push(o.season);
+      delete o.season; delete o.special;
+      if (!GBY[o.group]) o.group = "perso";
+      var seen = {};
+      when = when.filter(function (t) { if (!t || seen[t]) return false; seen[t] = true; return true; });
+      if (when.length) o.when = when; else delete o.when;
+      return o;
+    });
+  }
+
+  /* ---------- Rendu : réglages ---------- */
+  function summaryText() {
+    var parts = [];
+    SEASONS.forEach(function (s) { if (s.id === S.season) parts.push(s.label); });
+    S.trips.forEach(function (t) { var tr = tripById(t); if (tr) parts.push(tr.emoji + " " + tr.label); });
+    WEATHER.forEach(function (w) { if (S.weather.indexOf(w.id) !== -1) parts.push(w.label); });
+    if (S.nights > 0) parts.push("🌙 " + plural(S.nights, "nuit"));
+    if (S.who.petit) parts.push("👶 bébé");
+    if (S.who.parents) parts.push("🧑 parents");
+    return parts.join(" · ");
+  }
+
+  function renderSetup() {
+    if (!items().length) { setupEl.innerHTML = ""; return; }
+    if (!S.setupOpen) {
+      setupEl.innerHTML = '<div class="summary"><p>' + esc(summaryText()) + '</p><button class="btn" type="button" data-act="open-setup">Modifier</button></div>';
+      return;
+    }
+    var dis = S.readOnly ? " disabled" : "";
+    var html = '<div class="setup">';
+    html += '<div><p class="setup-label">Saison</p><div class="season" role="group" aria-label="Saison">' + SEASONS.map(function (s) {
+      return '<button type="button" data-season="' + s.id + '" aria-pressed="' + (s.id === S.season) + '">' + esc(s.label) + "</button>";
+    }).join("") + "</div></div>";
+    html += '<div><p class="setup-label">Type de sortie</p><div class="chips" role="group" aria-label="Type de sortie">' + trips().map(function (t) {
+      return '<button type="button" class="chip" data-trip="' + esc(t.id) + '" aria-pressed="' + (S.trips.indexOf(t.id) !== -1) + '">' + esc(t.emoji + " " + t.label) + "</button>";
+    }).join("") + '<button type="button" class="chip new" data-act="new-trip"' + dis + ">+ Créer un type</button></div></div>";
+    html += '<div><p class="setup-label">Météo du jour</p><div class="chips">' + WEATHER.map(function (w) {
+      return '<button type="button" class="chip w" data-weather="' + w.id + '" aria-pressed="' + (S.weather.indexOf(w.id) !== -1) + '">' + esc(w.label) + "</button>";
+    }).join("") + "</div></div>";
+    html += '<div><p class="setup-label">Nuits sur place</p><div class="stepper"><button type="button" data-nights="-1" aria-label="Une nuit de moins">−</button><output>' +
+      (S.nights ? plural(S.nights, "nuit") : "Journée") + '</output><button type="button" data-nights="1" aria-label="Une nuit de plus">+</button></div>' +
+      '<p class="fine" style="margin-top:4px">Les quantités (tenues, pyjamas, couches) se calculent avec ce nombre.</p></div>';
+    html += '<div><p class="setup-label">Qui vient ?</p><div class="chips">' + WHO.map(function (w) {
+      return '<button type="button" class="chip s" data-who="' + w.id + '" aria-pressed="' + !!S.who[w.id] + '">' + esc(w.label) + "</button>";
+    }).join("") + "</div></div>";
+    html += renderTripIdeas();
+    html += '<button class="btn primary" type="button" data-act="close-setup">C\'est bon, je prépare le sac</button></div>';
+    setupEl.innerHTML = html;
+  }
+
+  function renderTripIdeas() {
+    var have = {};
+    items().forEach(function (i) { have[i.label.toLowerCase()] = true; });
+    var total = 0;
+    var blocks = S.trips.map(function (tid) {
+      var t = tripById(tid);
+      if (!t || !t.ideas) return "";
+      var left = [];
+      t.ideas.forEach(function (x, k) { if (!have[x.label.toLowerCase()]) left.push(k); });
+      if (!left.length) return "";
+      total += left.length;
+      return '<p class="sub">' + esc(t.emoji + " " + t.label) + '</p><div class="ideas">' + left.map(function (k) {
+        return '<button class="idea" type="button" data-tidea="' + esc(tid) + "|" + k + '"' + (S.readOnly ? " disabled" : "") + ">+ " + esc(t.ideas[k].label) + "</button>";
+      }).join("") + "</div>";
+    }).join("");
+    if (!total) return "";
+    return '<details class="sugg" id="sugg"' + (S.suggOpen ? " open" : "") + '><summary><span>💡 Idées utiles pour ' + (S.trips.length > 1 ? "ces sorties" : "cette sortie") +
+      '</span><span class="n">' + total + '</span></summary><div class="sugg-body"><p class="fine">Touche une idée pour l\'ajouter pour de bon dans « Mes ajouts ». Elle reviendra à chaque sortie de ce type.</p>' + blocks + "</div></details>";
+  }
+
+  /* ---------- Rendu : conseils (mémoire des « Pas besoin ») ---------- */
+  function adviceList() {
+    var out = [];
+    Object.keys(S.streak || {}).forEach(function (key) {
+      if (S.streak[key] < 3) return;
+      var p = key.split("|"), t = p[0], id = p.slice(1).join("|");
+      var it = items().filter(function (i) { return i.id === id; })[0];
+      var tr = tripById(t);
+      if (!it || !tr || !it.when || it.when.indexOf(t) === -1) return;
+      out.push({ key: key, item: it, trip: tr, n: S.streak[key] });
+    });
+    return out;
+  }
+  function renderAdvice() {
+    if (S.editing || S.list === undefined) { adviceEl.innerHTML = ""; return; }
+    var dis = S.readOnly ? " disabled" : "";
+    adviceEl.innerHTML = adviceList().map(function (a) {
+      var only = a.item.when.length === 1;
+      return '<div class="advice"><p>🤔 Tu as mis <b>' + esc(a.item.label) + "</b> de côté " + a.n + " sorties de suite pour " + esc(a.trip.emoji + " " + a.trip.label) + ".</p>" +
+        '<div class="row"><button class="btn" type="button" data-adv-remove="' + esc(a.key) + '"' + dis + ">" + (only ? "Le retirer de la liste" : "Ne plus le proposer pour ce type") + "</button>" +
+        '<button class="btn" type="button" data-adv-keep="' + esc(a.key) + '"' + dis + ">Je le garde</button></div></div>";
+    }).join("");
+  }
+
+  /* ---------- Rendu : liste ---------- */
+  function tagHtml(i) {
+    var tags = (i.when || []).slice();
+    if (!S.editing) tags = tags.filter(tagOn);
+    var html = tags.map(function (t) {
+      var inf = tagInfo(t);
+      return inf ? '<span class="tag ' + inf.kind + '">' + esc(inf.text) + "</span>" : "";
+    }).join("");
+    if (i.who) WHO.forEach(function (w) { if (w.id === i.who) html += '<span class="tag p">' + esc(w.tag) + "</span>"; });
+    return html;
+  }
+
+  function itemHtml(i, where) {
+    var id = esc(i.id), on = isActive(i), dis = S.readOnly ? " disabled" : "";
+    var q = qty(i);
+    var txt = '<span class="txt"><span class="lbl">' + esc(i.label) + "</span>" + (q > 1 ? '<span class="qty">× ' + q + "</span>" : "") + tagHtml(i) +
+      (i.note && where === "todo" ? "<small>" + esc(i.note) + "</small>" : "") + "</span>";
+    if (S.editing) {
+      return "<li" + (on ? "" : ' class="off"') + '><div class="row-txt">' + txt + '</div><div class="acts">' +
+        '<button class="icon-btn" type="button" data-edit="' + id + '" aria-label="Modifier ' + esc(i.label) + '">✏️</button>' +
+        '<button class="icon-btn rm" type="button" data-rm="' + id + '" aria-label="Retirer ' + esc(i.label) + ' de la liste">×</button></div></li>';
+    }
+    if (where === "home") {
+      return '<li><div class="row-txt">' + txt + '</div><button class="mini back" type="button" data-unskip="' + id + '"' + dis + ">Je le prends</button></li>";
+    }
+    var right = where === "todo" ? '<button class="mini" type="button" data-skip="' + id + '"' + dis + ' aria-label="Pas besoin de ' + esc(i.label) + '">Pas besoin</button>' : "";
+    return "<li><label><input class=\"vh\" type=\"checkbox\" data-id=\"" + id + '"' + (S.checked[i.id] ? " checked" : "") + dis +
+      '><span class="box"></span>' + txt + "</label>" + right + "</li>";
+  }
+
+  function renderList() {
+    if (S.list === undefined) { listEl.innerHTML = '<p class="loading">Ta liste se charge…</p>'; return; }
+    var its = items();
+    if (!its.length) {
+      listEl.innerHTML = '<div class="empty"><h2>Ton mémo est vide</h2><p>Ajoute tes objets avec « Modifier la liste ».</p></div>';
+      return;
+    }
+    var html = "", bag = [], home = [], todoTotal = 0;
+    GROUPS.forEach(function (g) {
+      var rows = [];
+      its.forEach(function (i) {
+        if (i.group !== g.id) return;
+        var on = isActive(i);
+        if (S.editing) { rows.push(i); return; }
+        if (!on) return;
+        if (S.skipped[i.id]) home.push(i);
+        else if (S.checked[i.id] && !g.depart) bag.push(i);
+        else rows.push(i);
+      });
+      if (!rows.length) return;
+      var left = rows.filter(function (i) { return isActive(i) && !S.checked[i.id]; }).length;
+      todoTotal += left;
+      var head = S.editing ? plural(rows.length, "objet") : (g.depart ? (rows.length - left) + " / " + rows.length + " fait" : "reste " + left);
+      html += '<div class="group' + (g.mine ? " mine" : "") + (g.depart ? " depart" : "") + '"><div class="group-head"><h3>' + esc(g.name) +
+        '</h3><span class="n">' + head + '</span></div><ul class="items">';
+      rows.forEach(function (i) { html += itemHtml(i, "todo"); });
+      html += "</ul></div>";
+    });
+    if (!S.editing && !todoTotal && bag.length) {
+      html += '<div class="ready"><h2>Tout est prêt 🎒</h2><p>Bonne sortie ! Au retour, « Fin de sortie » remet tout à zéro et te demande si quelque chose t\'a manqué.</p></div>';
+    }
+    if (!S.editing && bag.length) {
+      html += '<details class="group fold bag" id="bag"' + (S.bagOpen ? " open" : "") + '><summary class="group-head"><h3>🎒 Dans le sac</h3><span class="n">' +
+        plural(bag.length, "objet") + '</span></summary><p class="fine fold-hint">Décoche un objet pour le renvoyer dans sa rubrique.</p><ul class="items">';
+      bag.forEach(function (i) { html += itemHtml(i, "bag"); });
+      html += "</ul></details>";
+    }
+    if (!S.editing && home.length) {
+      html += '<details class="group fold home" id="home"' + (S.homeOpen ? " open" : "") + '><summary class="group-head"><h3>🏠 Reste à la maison</h3><span class="n">' +
+        plural(home.length, "objet") + '</span></summary><p class="fine fold-hint">Pas besoin pour cette sortie. « Fin de sortie » les remet dans la liste.</p><ul class="items">';
+      home.forEach(function (i) { html += itemHtml(i, "home"); });
+      html += "</ul></details>";
+    }
+    listEl.innerHTML = html;
+  }
+
+  function renderProgress() {
+    progressEl.hidden = !items().length;
+    if (progressEl.hidden) return;
+    var its = toPack();
+    var done = its.filter(function (i) { return S.checked[i.id]; }).length;
+    $("bar-fill").style.width = (its.length ? Math.round(done / its.length * 100) : 0) + "%";
+    var c = $("count"), all = its.length && done === its.length;
+    c.innerHTML = "<b>" + done + "</b> / " + its.length + (all ? " · tout est prêt" : " prêts");
+    c.classList.toggle("done", !!all);
+    $("new-outing").disabled = S.readOnly;
+  }
+
+  function renderEdit() {
+    toggleEditBtn.hidden = S.list === undefined || S.readOnly;
+    toggleEditBtn.textContent = S.editing ? "Terminer" : "Modifier la liste";
+    editEl.hidden = !S.editing;
+    if (!S.editing) return;
+    var labels = {};
+    items().forEach(function (i) { labels[i.label.toLowerCase()] = true; });
+    $("ideas").innerHTML = IDEAS.filter(function (x) { return !labels[x.label.toLowerCase()]; }).map(function (x) {
+      return '<button class="idea" type="button" data-idea="' + IDEAS.indexOf(x) + '">+ ' + esc(x.label) + "</button>";
+    }).join("") || '<p class="fine">Toutes les idées sont déjà dans ta liste.</p>';
+    var ct = S.customTrips || [];
+    $("custom-types").innerHTML = ct.length
+      ? '<p class="fine" style="margin-bottom:8px">Tes types de sortie :</p><div class="chips">' + ct.map(function (t) {
+          return '<button class="chip" type="button" data-deltrip="' + esc(t.id) + '" aria-label="Supprimer le type ' + esc(t.label) + '">' + esc(t.emoji + " " + t.label) + " ×</button>";
+        }).join("") + "</div>"
+      : "";
+  }
+
+  function render() {
+    if (S.list !== undefined && S.setupOpen === null) {
+      S.setupOpen = !Object.keys(S.checked).length && !Object.keys(S.skipped).length;
+    }
+    renderSetup();
+    renderAdvice();
+    renderList();
+    renderProgress();
+    renderEdit();
+  }
+
+  /* ---------- Sélecteur « Quand l'emporter ? » ---------- */
+  function pickerHtml(sel, who, opts) {
+    opts = opts || {};
+    sel = sel || [];
+    function chip(t, label, kind) {
+      return '<button type="button" class="chip ' + kind + '" data-pk="' + esc(t) + '" aria-pressed="' + (sel.indexOf(t) !== -1) + '">' + esc(label) + "</button>";
+    }
+    var html = '<p class="grp">Quand l\'emporter ?</p><div class="chips"><button type="button" class="chip s" data-pk-all aria-pressed="' + !sel.length + '">À chaque sortie</button>' +
+      chip("hiver", "❄️ Hiver", "s") + chip("ete", "☀️ Été", "s") + "</div>" +
+      '<div class="chips">' + WEATHER.map(function (w) { return chip(w.id, w.label, "w"); }).join("") + "</div>" +
+      '<div class="chips">' + trips().map(function (t) { return chip(t.id, t.emoji + " " + t.label, ""); }).join("") + "</div>";
+    if (!opts.noWho) {
+      html += '<p class="grp">Pour qui ?</p><div class="chips">' +
+        '<button type="button" class="chip s" data-pw="" aria-pressed="' + !who + '">Lui</button>' +
+        WHO.map(function (w) { return '<button type="button" class="chip s" data-pw="' + w.id + '" aria-pressed="' + (who === w.id) + '">' + esc(w.tag) + "</button>"; }).join("") + "</div>";
+    }
+    return html;
+  }
+  function readPicker(root) {
+    var when = [], who = "";
+    Array.prototype.forEach.call(root.querySelectorAll("[data-pk][aria-pressed=true]"), function (b) { when.push(b.getAttribute("data-pk")); });
+    var w = root.querySelector("[data-pw][aria-pressed=true]");
+    if (w) who = w.getAttribute("data-pw");
+    return { when: when, who: who };
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pk],[data-pk-all],[data-pw]");
+    if (!b) return;
+    var root = b.closest(".picker");
+    if (!root) return;
+    if (b.hasAttribute("data-pw")) {
+      Array.prototype.forEach.call(root.querySelectorAll("[data-pw]"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      return;
+    }
+    if (b.hasAttribute("data-pk-all")) {
+      Array.prototype.forEach.call(root.querySelectorAll("[data-pk]"), function (x) { x.setAttribute("aria-pressed", "false"); });
+      b.setAttribute("aria-pressed", "true");
+      return;
+    }
+    b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true");
+    var any = root.querySelector("[data-pk][aria-pressed=true]");
+    root.querySelector("[data-pk-all]").setAttribute("aria-pressed", any ? "false" : "true");
+  });
+
+  /* ---------- Feuille du bas ---------- */
+  var sheetBack = $("sheet-back"), sheet = $("sheet"), sheetCtx = null;
+  function openSheet(html, ctx) {
+    sheetCtx = ctx || {};
+    sheet.innerHTML = html;
+    sheetBack.hidden = false;
+    var f = sheet.querySelector("input[type=text]");
+    if (f) f.focus();
+  }
+  function closeSheet() { sheetBack.hidden = true; sheet.innerHTML = ""; sheetCtx = null; }
+  sheetBack.addEventListener("click", function (e) { if (e.target === sheetBack) closeSheet(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !sheetBack.hidden) closeSheet(); });
+
+  function openItemEditor(id) {
+    var it = items().filter(function (i) { return i.id === id; })[0];
+    if (!it) return;
+    openSheet(
+      '<h2 id="sheet-title">Modifier l\'objet</h2>' +
+      '<label class="field"><span>Nom</span><input type="text" id="ed-label" maxlength="80" value="' + esc(it.label) + '"></label>' +
+      '<label class="field"><span>Précision (facultatif)</span><input type="text" id="ed-note" maxlength="120" value="' + esc(it.note || "") + '"></label>' +
+      '<label class="field"><span>Rubrique</span><select id="ed-group">' + GROUPS.map(function (g) {
+        return '<option value="' + g.id + '"' + (g.id === it.group ? " selected" : "") + ">" + esc(g.name) + "</option>";
+      }).join("") + "</select></label>" +
+      '<div class="picker" id="ed-picker">' + pickerHtml(it.when, it.who) + "</div>" +
+      '<div class="row"><button class="btn primary" type="button" data-act="save-item">Enregistrer</button>' +
+      '<button class="btn" type="button" data-act="close">Annuler</button></div>',
+      { id: id });
+  }
+
+  function openNewTrip() {
+    openSheet(
+      '<h2 id="sheet-title">Nouveau type de sortie</h2>' +
+      '<div class="row" style="flex-wrap:nowrap"><label class="field" style="width:5.5em"><span>Emoji</span><input type="text" id="nt-emoji" maxlength="4" value="📍"></label>' +
+      '<label class="field" style="flex:1"><span>Nom</span><input type="text" id="nt-label" maxlength="40" placeholder="Ex. : Chez mamie, Ski, Crèche"></label></div>' +
+      '<p class="fine">Une fois créé, ajoute-lui des objets avec « Modifier la liste » ou depuis ✏️ sur un objet existant.</p>' +
+      '<div class="row"><button class="btn primary" type="button" data-act="create-trip">Créer</button><button class="btn" type="button" data-act="close">Annuler</button></div>');
+    var lb = $("nt-label");
+    if (lb) lb.focus();
+  }
+
+  function openEndOuting() {
+    openSheet(
+      '<h2 id="sheet-title">Fin de sortie</h2>' +
+      "<p>Il t'a manqué quelque chose ? Ajoute-le, il sera proposé la prochaine fois.</p>" +
+      '<form id="miss-form" class="field" autocomplete="off"><div class="row" style="flex-wrap:nowrap"><input type="text" id="miss-label" maxlength="80" placeholder="Ex. : lampe frontale">' +
+      '<button class="btn" type="submit">Ajouter</button></div>' +
+      '<div class="picker" id="miss-picker">' + pickerHtml(S.trips.slice(), "", { noWho: true }) + "</div></form>" +
+      '<ul class="added" id="miss-added"></ul>' +
+      '<p class="fine">« Tout remettre à zéro » vide le sac et « Reste à la maison », et remet les réglages de la sortie (type, météo, nuits) à zéro.</p>' +
+      '<div class="row"><button class="btn primary" type="button" data-act="confirm-reset">Tout remettre à zéro</button><button class="btn" type="button" data-act="close">Annuler</button></div>');
+  }
+
+  sheet.addEventListener("submit", function (e) {
+    if (e.target.id !== "miss-form") return;
+    e.preventDefault();
+    var input = $("miss-label"), p = readPicker($("miss-picker"));
+    var label = input.value.trim();
+    if (!label || S.readOnly) return;
+    addItem(label, p.when, "", "");
+    var li = document.createElement("li");
+    li.textContent = label;
+    $("miss-added").appendChild(li);
+    input.value = "";
+    input.focus();
+  });
+
+  sheet.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]");
+    if (!b) return;
+    var act = b.getAttribute("data-act");
+    if (act === "close") { closeSheet(); return; }
+    if (S.readOnly) return;
+    if (act === "save-item") {
+      var label = $("ed-label").value.trim().slice(0, 80);
+      if (!label) { $("ed-label").focus(); return; }
+      var p = readPicker($("ed-picker")), id = sheetCtx.id;
+      var next = clone(items()).map(function (i) {
+        if (i.id !== id) return i;
+        i.label = label;
+        i.note = $("ed-note").value.trim().slice(0, 120);
+        i.group = $("ed-group").value;
+        if (p.when.length) i.when = p.when; else delete i.when;
+        if (p.who) i.who = p.who; else delete i.who;
+        return i;
+      });
+      closeSheet();
+      setList(next);
+      return;
+    }
+    if (act === "create-trip") {
+      var name = $("nt-label").value.trim().slice(0, 40);
+      if (!name) { $("nt-label").focus(); return; }
+      var emoji = $("nt-emoji").value.trim() || "📍";
+      var ct = clone(S.customTrips || []);
+      var t = { id: uid("c-"), emoji: emoji, label: name, short: name.toLowerCase() };
+      ct.push(t);
+      closeSheet();
+      S.customTrips = ct;
+      setList(items());
+      setPrefs({ trips: S.trips.concat([t.id]) });
+      return;
+    }
+    if (act === "confirm-reset") {
+      updateStreaks();
+      closeSheet();
+      S.setupOpen = true;
+      setOuting({}, {});
+      setPrefs({ trips: [], weather: [], nights: 0 });
+      window.scrollTo(0, 0);
+    }
+  });
+
+  /* ---------- Toast Annuler ---------- */
+  var toastEl = $("toast"), toastTimer = null, toastUndo = null;
+  function snapshot() { return { list: clone(items()), customTrips: clone(S.customTrips || []), checked: clone(S.checked), skipped: clone(S.skipped), trips: S.trips.slice() }; }
+  function restore(s) {
+    S.customTrips = s.customTrips;
+    setList(s.list);
+    setOuting(s.checked, s.skipped);
+    setPrefs({ trips: s.trips.filter(function (t) { return !!tripById(t); }) });
+  }
+  function toast(msg, snap) {
+    $("toast-msg").textContent = msg;
+    toastUndo = snap;
+    $("toast-undo").hidden = !snap;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; toastUndo = null; }, 5000);
+  }
+  $("toast-undo").addEventListener("click", function () {
+    clearTimeout(toastTimer);
+    toastEl.hidden = true;
+    if (toastUndo && !S.readOnly) restore(toastUndo);
+    toastUndo = null;
+  });
+
+  /* ---------- Mémoire des « Pas besoin » ---------- */
+  function updateStreaks() {
+    var st = clone(S.streak || {});
+    S.trips.forEach(function (t) {
+      activeItems().forEach(function (i) {
+        if (!i.when || i.when.indexOf(t) === -1) return;
+        var key = t + "|" + i.id;
+        if (S.skipped[i.id]) st[key] = (st[key] || 0) + 1; else delete st[key];
+      });
+    });
+    setStreak(st);
+  }
+
+  /* ---------- Enregistrement ---------- */
+  function setList(next) { S.list = next; render(); if (store) store.saveList(next, S.customTrips || []); }
+  function setOuting(checked, skipped) { S.checked = checked; S.skipped = skipped; render(); if (store) store.saveOuting(checked, skipped); }
+  function setPrefs(p) {
+    Object.keys(p).forEach(function (k) { S[k] = p[k]; });
+    render();
+    if (store) store.savePrefs({ season: S.season, trips: S.trips, weather: S.weather, nights: S.nights, who: S.who });
+  }
+  function setStreak(st) { S.streak = st; render(); if (store) store.saveStats(st); }
+
+  function readList(d) {
+    S.list = d && Array.isArray(d.items) ? normalize(clone(d.items)) : null;
+    S.customTrips = d && Array.isArray(d.customTrips) ? clone(d.customTrips) : [];
+  }
+  function readOuting(d) {
+    S.checked = d && d.checked && typeof d.checked === "object" ? clone(d.checked) : {};
+    S.skipped = d && d.skipped && typeof d.skipped === "object" ? clone(d.skipped) : {};
+  }
+  function readPrefs(d) {
+    if (!d) return;
+    if (d.season === "hiver" || d.season === "ete" || d.season === "mi") S.season = d.season;
+    if (Array.isArray(d.trips)) S.trips = d.trips.slice();
+    if (Array.isArray(d.weather)) S.weather = d.weather.filter(function (w) { return ["pluie", "froid", "canicule"].indexOf(w) !== -1; });
+    if (typeof d.nights === "number" && d.nights >= 0) S.nights = Math.min(30, Math.floor(d.nights));
+    if (d.who && typeof d.who === "object") S.who = { petit: !!d.who.petit, parents: !!d.who.parents };
+  }
+  function cleanTrips() { S.trips = S.trips.filter(function (t) { return !!tripById(t); }); }
+
+  /* Tout est gardé sur le téléphone. La liste de base vient de liste.json (sur GitHub) :
+     à chaque ouverture, les objets ajoutés ou modifiés là-bas arrivent ici, sans écraser
+     ce que la personne a changé elle-même dans l'appli. */
+  var KEY = "memo-sac-v1";
+  var baseSeen = {}, baseTripsSeen = {};
+  function persist() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        items: S.list || [], customTrips: S.customTrips, baseSeen: baseSeen, baseTripsSeen: baseTripsSeen,
+        checked: S.checked, skipped: S.skipped,
+        season: S.season, trips: S.trips, weather: S.weather, nights: S.nights, who: S.who, streak: S.streak
+      }));
+    } catch (e) { showAlert("Ton téléphone refuse d'enregistrer la liste (mode navigation privée ?)."); }
+  }
+  function loadLocal() {
+    try {
+      var d = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (!d) return false;
+      readList(d); readOuting(d); readPrefs(d);
+      baseSeen = d.baseSeen || {};
+      baseTripsSeen = d.baseTripsSeen || {};
+      S.streak = d.streak || {};
+      return Array.isArray(S.list);
+    } catch (e) { return false; }
+  }
+  function syncBase(base) {
+    var items = Array.isArray(base.items) ? normalize(base.items) : [];
+    var list = Array.isArray(S.list) ? clone(S.list) : [];
+    var added = 0, changed = 0;
+    var byId = {};
+    list.forEach(function (i, k) { byId[i.id] = k; });
+    var nextSeen = {};
+    items.forEach(function (b) {
+      var js = JSON.stringify(b);
+      nextSeen[b.id] = js;
+      if (!(b.id in baseSeen)) {
+        if (!(b.id in byId)) { list.push(clone(b)); added++; }
+      } else if (baseSeen[b.id] !== js && b.id in byId && JSON.stringify(list[byId[b.id]]) === baseSeen[b.id]) {
+        list[byId[b.id]] = clone(b); changed++;
+      }
+    });
+    Object.keys(baseSeen).forEach(function (id) {
+      if (id in nextSeen || !(id in byId)) return;
+      var k = list.findIndex(function (i) { return i.id === id; });
+      if (k !== -1 && JSON.stringify(list[k]) === baseSeen[id]) { list.splice(k, 1); changed++; }
+    });
+    baseSeen = nextSeen;
+    var ct = clone(S.customTrips || []);
+    (Array.isArray(base.trips) ? base.trips : []).forEach(function (t) {
+      if (!t || !t.id || baseTripsSeen[t.id]) return;
+      baseTripsSeen[t.id] = true;
+      if (!ct.some(function (x) { return x.id === t.id; })) ct.push(clone(t));
+    });
+    S.customTrips = ct;
+    var first = S.list === undefined || S.list === null;
+    S.list = list;
+    cleanTrips();
+    persist();
+    render();
+    if (!first && (added || changed)) {
+      toast("Liste mise à jour : " + (added ? plural(added, "nouvel objet").replace("nouvel objets", "nouveaux objets") : "") +
+        (added && changed ? ", " : "") + (changed ? plural(changed, "modification") : ""), null);
+    }
+  }
+  function startApp() {
+    var had = loadLocal();
+    if (had) cleanTrips(); else S.list = undefined;
+    store = { saveList: persist, saveOuting: persist, savePrefs: persist, saveStats: persist };
+    noteEl.textContent = "Ta liste est enregistrée sur ce téléphone. La liste de base se met à jour à chaque ouverture quand tu as du réseau.";
+    render();
+    fetch("liste.json", { cache: "no-cache" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(syncBase, function () {
+      if (!had) {
+        S.list = null; render();
+        showAlert("Impossible de charger la liste. Vérifie ta connexion, puis rouvre l'appli.");
+      }
+    });
+  }
+
+  /* ---------- Actions ---------- */
+  function addItem(label, when, note, who) {
+    label = String(label || "").trim().slice(0, 80);
+    if (!label || S.readOnly || S.list === undefined) return false;
+    var it = { id: uid("u-"), group: "perso", label: label, note: note || "" };
+    if (when && when.length) it.when = when.slice();
+    if (who) it.who = who;
+    var next = clone(items());
+    next.push(it);
+    setList(next);
+    return true;
+  }
+
+  setupEl.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    var act = b.getAttribute("data-act");
+    if (act === "open-setup") { S.setupOpen = true; render(); return; }
+    if (act === "close-setup") { S.setupOpen = false; render(); return; }
+    if (act === "new-trip") { if (!S.readOnly) openNewTrip(); return; }
+    if (b.hasAttribute("data-season")) { setPrefs({ season: b.getAttribute("data-season") }); return; }
+    if (b.hasAttribute("data-trip")) {
+      var id = b.getAttribute("data-trip"), on = S.trips.indexOf(id) !== -1;
+      var p = { trips: on ? S.trips.filter(function (x) { return x !== id; }) : S.trips.concat([id]) };
+      var tr = tripById(id);
+      if (!on && tr && tr.nights && S.nights < tr.nights) p.nights = tr.nights;
+      setPrefs(p);
+      return;
+    }
+    if (b.hasAttribute("data-weather")) {
+      var wid = b.getAttribute("data-weather");
+      setPrefs({ weather: S.weather.indexOf(wid) !== -1 ? S.weather.filter(function (x) { return x !== wid; }) : S.weather.concat([wid]) });
+      return;
+    }
+    if (b.hasAttribute("data-nights")) { setPrefs({ nights: Math.max(0, Math.min(30, S.nights + parseInt(b.getAttribute("data-nights"), 10))) }); return; }
+    if (b.hasAttribute("data-who")) {
+      var who = clone(S.who), k = b.getAttribute("data-who");
+      who[k] = !who[k];
+      setPrefs({ who: who });
+      return;
+    }
+    if (b.hasAttribute("data-tidea") && !S.readOnly) {
+      var parts = b.getAttribute("data-tidea").split("|");
+      var t = tripById(parts[0]), idea = t && t.ideas && t.ideas[parseInt(parts[1], 10)];
+      if (idea) addItem(idea.label, [parts[0]], idea.note, "");
+    }
+  });
+  setupEl.addEventListener("toggle", function (e) { if (e.target && e.target.id === "sugg") S.suggOpen = e.target.open; }, true);
+
+  adviceEl.addEventListener("click", function (e) {
+    if (S.readOnly) return;
+    var b = e.target.closest("[data-adv-remove],[data-adv-keep]");
+    if (!b) return;
+    var key = b.getAttribute("data-adv-remove") || b.getAttribute("data-adv-keep");
+    var st = clone(S.streak);
+    delete st[key];
+    if (b.hasAttribute("data-adv-keep")) { setStreak(st); return; }
+    var p = key.split("|"), t = p[0], id = p.slice(1).join("|");
+    var snap = snapshot(), name = "";
+    var next = [];
+    clone(items()).forEach(function (i) {
+      if (i.id !== id) { next.push(i); return; }
+      name = i.label;
+      i.when = (i.when || []).filter(function (x) { return x !== t; });
+      if (i.when.length) next.push(i);
+    });
+    setStreak(st);
+    setList(next);
+    toast("« " + name + " » retiré pour ce type", snap);
+  });
+
+  listEl.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t.matches("input[data-id]") || S.readOnly) return;
+    var id = t.getAttribute("data-id");
+    var c = clone(S.checked), sk = clone(S.skipped);
+    if (t.checked) { c[id] = true; delete sk[id]; } else delete c[id];
+    setOuting(c, sk);
+  });
+  listEl.addEventListener("toggle", function (e) {
+    if (!e.target) return;
+    if (e.target.id === "bag") S.bagOpen = e.target.open;
+    if (e.target.id === "home") S.homeOpen = e.target.open;
+  }, true);
+  listEl.addEventListener("click", function (e) {
+    if (S.readOnly) return;
+    var b = e.target.closest("[data-skip],[data-unskip],[data-rm],[data-edit]");
+    if (!b) return;
+    if (b.hasAttribute("data-edit")) { openItemEditor(b.getAttribute("data-edit")); return; }
+    var id = b.getAttribute("data-skip") || b.getAttribute("data-unskip") || b.getAttribute("data-rm");
+    var it = items().filter(function (i) { return i.id === id; })[0];
+    var name = it ? it.label : "";
+    var snap = snapshot();
+    var c = clone(S.checked), sk = clone(S.skipped);
+    if (b.hasAttribute("data-skip")) {
+      sk[id] = true; delete c[id];
+      setOuting(c, sk);
+      toast("« " + name + " » reste à la maison", snap);
+      return;
+    }
+    if (b.hasAttribute("data-unskip")) { delete sk[id]; setOuting(c, sk); return; }
+    delete c[id]; delete sk[id];
+    setOuting(c, sk);
+    setList(items().filter(function (i) { return i.id !== id; }));
+    toast("« " + name + " » retiré de la liste", snap);
+  });
+
+  $("new-outing").addEventListener("click", function () { if (!S.readOnly) openEndOuting(); });
+
+  toggleEditBtn.addEventListener("click", function () {
+    S.editing = !S.editing;
+    if (S.editing) $("add-picker").innerHTML = pickerHtml([], "");
+    render();
+    if (S.editing) $("add-label").focus();
+  });
+  $("add-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var input = $("add-label"), p = readPicker($("add-picker"));
+    if (addItem(input.value, p.when, "", p.who)) { input.value = ""; input.focus(); }
+  });
+  $("ideas").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-idea]");
+    if (!b) return;
+    var idea = IDEAS[parseInt(b.getAttribute("data-idea"), 10)];
+    if (idea) addItem(idea.label, [], "", "");
+  });
+  $("custom-types").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-deltrip]");
+    if (!b || S.readOnly) return;
+    var id = b.getAttribute("data-deltrip"), tr = tripById(id);
+    var snap = snapshot();
+    var next = [];
+    clone(items()).forEach(function (i) {
+      if (!i.when || i.when.indexOf(id) === -1) { next.push(i); return; }
+      i.when = i.when.filter(function (x) { return x !== id; });
+      if (i.when.length) next.push(i);
+    });
+    S.customTrips = (S.customTrips || []).filter(function (t) { return t.id !== id; });
+    setList(next);
+    setPrefs({ trips: S.trips.filter(function (t) { return t !== id; }) });
+    toast("Type « " + (tr ? tr.label : "") + " » supprimé, avec ses objets", snap);
+  });
+
+  /* ---------- Appli : partage, sauvegarde ---------- */
+  $("app-share").addEventListener("click", function () {
+    var url = location.href.split("#")[0];
+    if (navigator.share) { navigator.share({ title: "Mémo sac de sortie", url: url }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { toast("Lien copié", null); }, function () {});
+  });
+  $("app-export").addEventListener("click", function () {
+    var data = localStorage.getItem(KEY) || "{}";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+    a.download = "memo-sac-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $("app-import").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    f.text().then(function (txt) {
+      var d = JSON.parse(txt);
+      if (!d || !Array.isArray(d.items)) throw new Error("format");
+      localStorage.setItem(KEY, txt);
+      loadLocal(); cleanTrips(); render();
+      toast("Sauvegarde importée", null);
+    }).catch(function () { showAlert("Ce fichier n'est pas une sauvegarde du mémo."); });
+    e.target.value = "";
+  });
+
+  /* ---------- Démarrage ---------- */
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
+  startApp();
+})();
+</script>
+</body>
+</html>
